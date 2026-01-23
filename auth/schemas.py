@@ -1,13 +1,12 @@
 from sqlmodel import SQLModel,Field
-from pydantic import EmailStr
+from pydantic import EmailStr,BaseModel
 
-class UserSignup(SQLModel,table=True):
-    id : int | None = Field(default=None,primary_key=True)
-    email : str = Field(unique=True)
+class UserSignup(BaseModel):
+    email : EmailStr 
     password : str
     
     
-class UserLogin(SQLModel):
+class UserLogin(BaseModel):
     email : EmailStr
     password : str
 

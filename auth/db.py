@@ -1,5 +1,5 @@
 from sqlmodel import create_engine,Session,SQLModel
-from .schemas import UserSignup
+from .models import User
 
 db_url = "sqlite:///auth.db"
 engine = create_engine(db_url,echo=True)
