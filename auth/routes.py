@@ -1,20 +1,19 @@
-from fastapi import APIRouter,Depends,HTTPException,status
+from fastapi import APIRouter,Depends,HTTPException,status, Request
 from .schemas import UserLogin,UserSignup
 from .db import get_db
 from sqlmodel import Session,select
-from .utils import Hasher
+from .utils import Hasher, create_access_token
 from .models import User
 import logging
+import jwt
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
+from datetime import datetime,timedelta
+from .settings import setting
 
 #logging.basicConfig(filename="app.log",filemode="a",encoding="utf-8")
 
-
 auth = APIRouter(prefix="/auth",tags=["auth"])
 
-
-@auth.get("/test")
-def test():
-    return {"msg" : "Hello from auth route"}
 
 
 
@@ -52,5 +51,58 @@ def login_user(user_info : UserLogin, db : Session = Depends(get_db)):
     if not is_password_correct:
         raise login_error
     
-    return {"msg" : "Login success"}
+    data = {"email": is_email_exists.email}
+    token = create_access_token(data)
+    
+    print("exptime is ",token)
+    
+    return {"token" : token}
+
+
+
+
+async def get_current_user(request: Request,db : Session = Depends(get_db)):
+    error = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,detail="You are unauthorized")
+    auth_header = request.headers.get("Authorization")
+    print(f"Auth header is {auth_header}")
+    if not auth_header or not auth_header.startswith("jwt"):
+        raise error
+
+    token = auth_header.split(" ")[1]
+    print(f"Toke is {token}")
+    if not token: 
+        raise error
+    try:
+        token_data = jwt.decode(token,setting.SECRET_KEY,algorithms=[setting.ALGORITHM])
+        print(f"Token data is {token_data}")
+    except ExpiredSignatureError as e:
+        print(f"Error 1 {e}")
+        raise error
+    except InvalidTokenError as e:
+        print(f"Error 2 {e}")
+        raise error
+        
+    print(f"Decoded values is {token_data}")
+    user_email = token_data.get("email")
+    if not user_email:
+        raise error
+    print("Decoded email is",user_email)
+        
+    user = db.exec(select(User).where(User.email == user_email)).first()
+    if not user:
+        raise error        
+        
+    return user
+
+
+@auth.get("/is_authenticated")
+def is_autheticated(user = Depends(get_current_user)):
+    print(f"User we got is {user}")
+    return {"authenticated": True}
+
+
+#Protected route
+@auth.get("/test")
+def test(user = Depends(get_current_user)):
+    return {"msg" : f"Hello {user.email}"}
 

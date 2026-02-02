@@ -1,8 +1,9 @@
 from sqlmodel import create_engine,Session,SQLModel
 from .models import User
+from .settings import setting
 
-db_url = "sqlite:///auth.db"
-engine = create_engine(db_url,echo=True)
+
+engine = create_engine(setting.DB_URL,echo=True)
 
 
 def create_db_on_start():
